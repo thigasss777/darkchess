@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dark Chess — Confronto com as Trevas</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Cinzel+Decorative:wght@400;700;900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css" />
+
+  <style>
+    /* ═══════════════════════════════════════
+       TOKENS
+    ═══════════════════════════════════════ */
+    :root {
+      --void:        #060404;
+      --abyss:       #0a0707;
+      --crypt:       #100c0c;
+      --tomb:        #161010;
+      --stone:       #1e1616;
+      --stone-lt:    #272020;
+
+      --blood:       #6e0000;
+      --blood-mid:   #8b1a1a;
+      --blood-vivid: #b52020;
+      --blood-glow:  rgba(139, 26, 26, 0.5);
+
+      --gold:        #9a7a28;
+      --gold-dim:    #6a5218;
+
+      --bone:        #cdc0a0;
+      --parchment:   #b09880;
+      --ash:         #8a7868;
+      --shadow-txt:  #5a4838;
+
+      --sq-light:    #3a3330;
+      --sq-dark:     #1c1816;
+
+      --f-title:  'Cinzel Decorative', serif;
+      --f-ui:     'Cinzel', serif;
+      --f-dialog: 'IM Fell English', serif;
+    }
+
+    /* ═══════════════════════════════════════
+       RESET
+    ═══════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { height: 100%; }
+
+    body {
+      min-height: 100%;
+      font-family: var(--f-ui);
+      color: var(--bone);
+      background: var(--void);
+      background-image:
+        radial-gradient(ellipse 100% 60% at 50% -8%,  rgba(100,0,0,.14) 0%, transparent 65%),
+        radial-gradient(ellipse  50% 50% at  5% 95%,  rgba( 80,0,0,.08) 0%, transparent 60%),
+        radial-gradient(ellipse  40% 40% at 95% 80%,  rgba( 60,0,0,.06) 0%, transparent 55%);
+      overflow: hidden;
+    }
+
+    /* Noise texture */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      opacity: .028;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ═══════════════════════════════════════
+       SCREEN SYSTEM
+    ═══════════════════════════════════════ */
+    .screen {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 0 16px;
+
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .45s ease;
+
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .screen::-webkit-scrollbar { display: none; }
+    .screen.active { opacity: 1; pointer-events: all; }
+
+    /* ═══════════════════════════════════════
+       SCREEN 1 — MENU
+    ═══════════════════════════════════════ */
+    #screen-menu {
+      justify-content: center;
+      padding-top: 40px;
+      padding-bottom: 44px;
+    }
+
+    .menu-head { text-align: center; }
+
+    .game-title {
+      font-family: var(--f-title);
+      font-weight: 900;
+      font-size: clamp(2.6rem, 7.5vw, 4.6rem);
+      letter-spacing: .1em;
+      line-height: .9;
+      color: var(--blood-vivid);
+      text-shadow:
+        0 0 10px rgba(180,25,25,1),
+        0 0 30px rgba(139,0,0,.8),
+        0 0 70px rgba(100,0,0,.4),
+        2px 3px 6px #000;
+      user-select: none;
+    }
+
+    .game-tagline {
+      font-family: var(--f-dialog);
+      font-style: italic;
+      font-size: clamp(.62rem, 1.6vw, .82rem);
+      color: var(--shadow-txt);
+      letter-spacing: .42em;
+      text-transform: uppercase;
+      margin-top: 11px;
+    }
+
+    /* Divider */
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: min(95%, 400px);
+      margin: 26px auto 22px;
+    }
+    .div-line {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(110,0,0,.85), transparent);
+    }
+    .div-rune {
+      font-size: .9rem;
+      color: var(--blood-mid);
+      text-shadow: 0 0 8px var(--blood-glow);
+    }
+
+    .pick-label {
+      font-size: .6rem;
+      color: var(--shadow-txt);
+      letter-spacing: .42em;
+      text-transform: uppercase;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    /* ── Boss Cards ── */
+    .boss-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      width: min(100%, 620px);
+    }
+
+    .boss-card {
+      position: relative;
+      background: linear-gradient(158deg, #130d0d, #0c0808);
+      border: 1px solid rgba(55,16,16,.8);
+      border-radius: 3px;
+      padding: 26px 16px 22px;
+      cursor: pointer;
+      text-align: center;
+      overflow: hidden;
+      box-shadow:
+        0 4px 32px rgba(0,0,0,.75),
+        inset 0 1px 0 rgba(255,255,255,.012);
+      transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* Corner ornaments */
+    .boss-card::before, .boss-card::after {
+      content: '';
+      position: absolute;
+      width: 10px; height: 10px;
+      border-color: rgba(80,14,14,.65);
+      border-style: solid;
+      transition: border-color .25s ease;
+    }
+    .boss-card::before { top: 6px;    left: 6px;   border-width: 1px 0 0 1px; }
+    .boss-card::after  { bottom: 6px; right: 6px;  border-width: 0 1px 1px 0; }
+
+    /* Top glow stripe */
+    .card-stripe {
+      position: absolute;
+      top: 0; left: 15%; right: 15%; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(139,0,0,.55), transparent);
+      opacity: 0;
+      transition: opacity .25s ease;
+    }
+
+    .boss-card:hover {
+      border-color: rgba(148,12,12,.9);
+      transform: translateY(-5px) scale(1.018);
+      box-shadow:
+        0 16px 50px rgba(100,0,0,.4),
+        0  0  75px rgba(80,0,0,.15),
+        inset 0 0 28px rgba(50,0,0,.1);
+    }
+    .boss-card:hover::before,
+    .boss-card:hover::after  { border-color: rgba(160,18,18,.9); }
+    .boss-card:hover .card-stripe { opacity: 1; }
+    .boss-card:active { transform: translateY(-1px) scale(1.006); }
+
+    .boss-icon {
+      display: block;
+      font-size: 3rem;
+      line-height: 1;
+      margin-bottom: 12px;
+      filter: drop-shadow(0 0 8px rgba(139,0,0,.65));
+      transition: transform .25s ease, filter .25s ease;
+    }
+    .boss-card:hover .boss-icon {
+      transform: scale(1.13) translateY(-2px);
+      filter: drop-shadow(0 0 18px rgba(200,12,12,.9));
+    }
+
+    .boss-name {
+      font-weight: 700;
+      font-size: clamp(.67rem, 1.8vw, .84rem);
+      letter-spacing: .16em;
+      color: var(--bone);
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+    .boss-elo {
+      font-family: var(--f-dialog);
+      font-style: italic;
+      font-size: .7rem;
+      color: var(--blood-vivid);
+      margin-bottom: 9px;
+    }
+    .boss-desc {
+      font-family: var(--f-dialog);
+      font-style: italic;
+      font-size: .66rem;
+      color: var(--shadow-txt);
+      line-height: 1.58;
+    }
+
+    /* ═══════════════════════════════════════
+       SCREEN 2 — GAME
+    ═══════════════════════════════════════ */
+    #screen-game {
+      justify-content: flex-start;
+      padding-top: 14px;
+      padding-bottom: 22px;
+      gap: 10px;
+    }
+
+    /* Enemy Header */
+    .enemy-bar {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: min(100%, 520px);
+      background: linear-gradient(135deg, #0c0707, #110b0b);
+      border: 1px solid rgba(55,16,16,.65);
+      border-radius: 3px;
+      padding: 11px 14px;
+      box-shadow: 0 3px 24px rgba(0,0,0,.7);
+    }
+    .enemy-bar::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 18%; right: 18%; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(139,0,0,.6), transparent);
+    }
+
+    .e-portrait {
+      font-size: 2.1rem;
+      filter: drop-shadow(0 0 8px rgba(139,0,0,.8));
+      flex-shrink: 0;
+    }
+    .e-portrait.flash {
+      animation: portraitFlash .55s ease 2;
+    }
+    @keyframes portraitFlash {
+      0%,100% { filter: drop-shadow(0 0 8px rgba(139,0,0,.8)); }
+      50%      { filter: drop-shadow(0 0 24px rgba(210,10,10,1)) brightness(1.2); }
+    }
+
+    .e-info { flex: 1; min-width: 0; }
+    .e-name {
+      font-size: .79rem;
+      font-weight: 700;
+      letter-spacing: .22em;
+      color: var(--blood-vivid);
+      text-transform: uppercase;
+      text-shadow: 0 0 10px rgba(181,32,32,.4);
+    }
+    .e-elo {
+      font-family: var(--f-dialog);
+      font-style: italic;
+      font-size: .66rem;
+      color: var(--shadow-txt);
+      margin-top: 2px;
+    }
+
+    /* Dialog Box */
+    .dialog-box {
+      position: relative;
+      width: min(100%, 520px);
+      min-height: 60px;
+      background: linear-gradient(145deg, rgba(5,2,2,.98), rgba(10,5,5,.98));
+      border: 1px solid rgba(48,14,14,.9);
+      border-radius: 3px;
+      padding: 12px 14px;
+      box-shadow:
+        inset 0 0 28px rgba(0,0,0,.65),
+        0 4px 24px rgba(0,0,0,.55);
+    }
+    .dialog-inner {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+    }
+    .dialog-pip {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--blood-mid);
+      box-shadow: 0 0 7px var(--blood-glow);
+      flex-shrink: 0;
+      margin-top: 5px;
+      animation: pipPulse 2s ease infinite;
+    }
+    @keyframes pipPulse {
+      0%,100% { opacity: 1; box-shadow: 0 0 7px var(--blood-glow); }
+      55%      { opacity: .3; box-shadow: none; }
+    }
+    #dialog-text {
+      font-family: var(--f-dialog);
+      font-style: italic;
+      font-size: .88rem;
+      line-height: 1.65;
+      color: var(--bone);
+      flex: 1;
+      min-height: 1.5em;
+    }
+    .cursor-blink {
+      display: inline-block;
+      width: 1.5px; height: .85em;
+      background: var(--blood-mid);
+      margin-left: 2px;
+      vertical-align: middle;
+      animation: cursorBlink .65s step-end infinite;
+    }
+    @keyframes cursorBlink {
+      0%,100% { opacity: 1; } 50% { opacity: 0; }
+    }
+
+    /* Board */
+    .board-wrapper {
+      position: relative;
+      width: min(92vw, 490px);
+    }
+    .board-wrapper::before {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      background: linear-gradient(135deg, rgba(100,0,0,.18), rgba(50,0,0,.06));
+      border-radius: 4px;
+      z-index: 0;
+    }
+    #chessboard {
+      position: relative;
+      z-index: 1;
+      width: 100% !important;
+    }
+
+    /* chessboard.js dark theme */
+    .white-1e1d7 { background-color: var(--sq-light) !important; }
+    .black-3c85d { background-color: var(--sq-dark)  !important; }
+    .board-b72b1 {
+      border: 2px solid rgba(55,14,14,.9) !important;
+      border-radius: 2px !important;
+      box-shadow:
+        0 0 0 1px rgba(20,5,5,.85),
+        0 12px 55px rgba(0,0,0,.92),
+        0  0  28px rgba(100,0,0,.14),
+        inset 0 0 18px rgba(0,0,0,.4) !important;
+    }
+
+    /* Piece visibility on dark board */
+    .board-b72b1 img {
+      filter: drop-shadow(0 1px 3px rgba(0,0,0,.9));
+    }
+    .black-3c85d img {
+      filter:
+        drop-shadow(0 0 4px rgba(190,165,140,.45))
+        drop-shadow(0 1px 3px rgba(0,0,0,.9));
+    }
+
+    /* Selected square highlight */
+    .sq-sel { box-shadow: inset 0 0 0 3px rgba(160,22,22,.8) !important; }
+
+    /* Controls */
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: min(100%, 490px);
+    }
+    .turn-display { display: flex; align-items: center; gap: 8px; }
+    .turn-led {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      transition: background .3s, box-shadow .3s;
+    }
+    .turn-led.player { background: #3a7a3a; box-shadow: 0 0 9px #3a7a3a; }
+    .turn-led.enemy  {
+      background: var(--blood-mid);
+      box-shadow: 0 0 9px var(--blood-glow);
+      animation: pipPulse .9s ease infinite;
+    }
+    .turn-label {
+      font-size: .59rem;
+      letter-spacing: .32em;
+      color: var(--shadow-txt);
+      text-transform: uppercase;
+    }
+
+    .btn-flee {
+      font-family: var(--f-ui);
+      font-size: .58rem;
+      font-weight: 600;
+      letter-spacing: .3em;
+      text-transform: uppercase;
+      color: var(--ash);
+      background: transparent;
+      border: 1px solid rgba(50,14,14,.75);
+      border-radius: 2px;
+      padding: 7px 13px;
+      cursor: pointer;
+      transition: color .25s, border-color .25s, box-shadow .25s;
+    }
+    .btn-flee:hover {
+      color: var(--blood-vivid);
+      border-color: rgba(148,10,10,.85);
+      box-shadow: 0 0 14px rgba(120,0,0,.32);
+    }
+
+    /* ═══════════════════════════════════════
+       GAME-OVER OVERLAY
+    ═══════════════════════════════════════ */
+    #overlay-go {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: rgba(0,0,0,.94);
+      backdrop-filter: blur(3px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .55s ease;
+    }
+    #overlay-go.show { opacity: 1; pointer-events: all; }
+
+    /* Decorative rune above title */
+    .go-rune {
+      font-size: 1.6rem;
+      opacity: .4;
+      margin-bottom: -6px;
+    }
+
+    .go-title {
+      font-family: var(--f-title);
+      font-weight: 900;
+      font-size: clamp(2.8rem, 9vw, 5.5rem);
+      letter-spacing: .1em;
+      animation: goReveal .55s ease both;
+    }
+    .go-title.defeat  { color: var(--blood-vivid); text-shadow: 0 0 22px rgba(181,32,32,.95), 0 0 70px rgba(120,0,0,.5); }
+    .go-title.victory { color: #c8a840; text-shadow: 0 0 22px rgba(200,168,64,.9), 0 0 70px rgba(140,110,20,.4); }
+    .go-title.draw    { color: var(--ash); text-shadow: 0 0 18px rgba(138,120,104,.5); }
+    @keyframes goReveal {
+      from { opacity:0; transform: scale(1.28) translateY(-14px); filter: blur(6px); }
+      to   { opacity:1; transform: scale(1)    translateY(0);     filter: blur(0); }
+    }
+
+    .go-divider {
+      width: min(80%, 300px);
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(139,0,0,.7), transparent);
+      margin: 2px 0;
+    }
+
+    .go-msg {
+      font-family: var(--f-dialog);
+      font-style: italic;
+      font-size: clamp(.84rem, 2.4vw, 1.05rem);
+      color: var(--ash);
+      text-align: center;
+      max-width: 360px;
+      line-height: 1.72;
+      padding: 0 20px;
+    }
+
+    .btn-menu {
+      font-family: var(--f-ui);
+      font-size: .72rem;
+      font-weight: 700;
+      letter-spacing: .3em;
+      text-transform: uppercase;
+      color: var(--blood-vivid);
+      background: linear-gradient(145deg, rgba(55,0,0,.45), rgba(30,0,0,.68));
+      border: 1px solid rgba(140,0,0,.72);
+      border-radius: 2px;
+      padding: 12px 30px;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: all .3s ease;
+    }
+    .btn-menu:hover {
+      background: linear-gradient(145deg, rgba(110,0,0,.65), rgba(65,0,0,.88));
+      box-shadow: 0 0 32px rgba(130,0,0,.52);
+      color: var(--bone);
+    }
+
+    /* ═══════════════════════════════════════
+       SCROLLBAR
+    ═══════════════════════════════════════ */
+    ::-webkit-scrollbar       { width: 3px; }
+    ::-webkit-scrollbar-track { background: var(--void); }
+    ::-webkit-scrollbar-thumb { background: var(--blood); border-radius: 2px; }
+
+    /* ═══════════════════════════════════════
+       RESPONSIVE
+    ═══════════════════════════════════════ */
+    @media (max-width: 420px) {
+      .boss-grid  { gap: 10px; }
+      .boss-card  { padding: 18px 10px 16px; }
+      .boss-icon  { font-size: 2.4rem; }
+      .boss-name  { font-size: .65rem; }
+      .boss-desc  { display: none; }
+    }
+    @media (max-height: 660px) {
+      #screen-game { gap: 7px; padding-top: 8px; }
+    }
+    /* Corrige peça arrastada do chessboard.js */
+.board-b72b1 img,
+img.piece-417db {
+  background: transparent !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-drag: none !important;
+}
+
+/* Peça enquanto está sendo arrastada */
+body > img.piece-417db {
+  z-index: 999999 !important;
+}
+  </style>
+</head>
+<body>
+
+<!-- ═════════════════════════════════════════
+     SCREEN 1 — MENU
+═════════════════════════════════════════ -->
+<div id="screen-menu" class="screen active">
+
+  <div class="menu-head">
+    <h1 class="game-title">Dark Chess</h1>
+    <p class="game-tagline">Confronto com as Trevas</p>
+  </div>
+
+  <div class="divider">
+    <div class="div-line"></div>
+    <span class="div-rune">✦</span>
+    <div class="div-line"></div>
+  </div>
+
+  <p class="pick-label">— Escolha seu Adversário —</p>
+
+  <div class="boss-grid">
+
+    <div class="boss-card" onclick="startGame(0)">
+      <div class="card-stripe"></div>
+      <span class="boss-icon">💀</span>
+      <div class="boss-name">Peão do Túmulo</div>
+      <div class="boss-elo">ELO 400 · Iniciante</div>
+      <div class="boss-desc">Mortos-vivos guardam os portões. Lentos e previsíveis... mas em número infindável.</div>
+    </div>
+
+    <div class="boss-card" onclick="startGame(1)">
+      <div class="card-stripe"></div>
+      <span class="boss-icon">🏰</span>
+      <div class="boss-name">Masmorra Abissal</div>
+      <div class="boss-elo">ELO 600 · Fácil</div>
+      <div class="boss-desc">O calabouço vivo. Suas pedras guardam séculos de táticas nascidas no sofrimento.</div>
+    </div>
+
+    <div class="boss-card" onclick="startGame(2)">
+      <div class="card-stripe"></div>
+      <span class="boss-icon">🔮</span>
+      <div class="boss-name">Sacerdotisa da Peste</div>
+      <div class="boss-elo">ELO 800 · Moderado</div>
+      <div class="boss-desc">Conjura pestilenças com cada jogada. Sua estratégia corrói lentamente as mentes fracas.</div>
+    </div>
+
+    <div class="boss-card" onclick="startGame(3)">
+      <div class="card-stripe"></div>
+      <span class="boss-icon">🐴</span>
+      <div class="boss-name">Cavaleiro do Pesadelo</div>
+      <div class="boss-elo">ELO 1000 · Difícil</div>
+      <div class="boss-desc">Montado no corcel das trevas eternas. Nenhum mortal jamais o derrubou.</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═════════════════════════════════════════
+     SCREEN 2 — GAME
+═════════════════════════════════════════ -->
+<div id="screen-game" class="screen">
+
+  <div class="enemy-bar">
+    <div class="e-portrait" id="e-portrait">💀</div>
+    <div class="e-info">
+      <div class="e-name" id="e-name">Peão do Túmulo</div>
+      <div class="e-elo"  id="e-elo">ELO 400 · Iniciante</div>
+    </div>
+  </div>
+
+  <div class="dialog-box">
+    <div class="dialog-inner">
+      <div class="dialog-pip"></div>
+      <div id="dialog-text"><span class="cursor-blink"></span></div>
+    </div>
+  </div>
+
+  <div class="board-wrapper">
+    <div id="chessboard"></div>
+  </div>
+
+  <div class="controls-bar">
+    <div class="turn-display">
+      <div class="turn-led player" id="turn-led"></div>
+      <span class="turn-label" id="turn-label">Sua vez</span>
+    </div>
+    <button class="btn-flee" onclick="fleeGame()">⚔ Fugir das Trevas</button>
+  </div>
+
+</div>
+
+<!-- ═════════════════════════════════════════
+     GAME-OVER OVERLAY
+═════════════════════════════════════════ -->
+<div id="overlay-go">
+  <div class="go-rune">☽✦☾</div>
+  <div class="go-title defeat" id="go-title">DERROTA</div>
+  <div class="go-divider"></div>
+  <div class="go-msg" id="go-msg">Tua alma pertence às trevas.</div>
+  <button class="btn-menu" onclick="returnToMenu()">Retornar ao Menu</button>
+</div>
+
+
+<!-- ═════════════════════════════════════════
+     SCRIPTS
+═════════════════════════════════════════ -->
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════
+   DATA
+═══════════════════════════════════════════════ */
+const OPPONENTS = [
+  {
+    name: 'Peão do Túmulo',   elo: 'ELO 400 · Iniciante', icon: '💀',
+    greetings: [
+      'Mais um tolo ousou despertar os mortos... Bem-vindo ao teu sepulcro, viajante.',
+      'Ah... carne viva adentrando o tabuleiro dos condenados. Que esta seja tua última jogada lúcida.',
+      'Os ossos dos derrotados constroem os alicerces deste lugar. Os teus logo se juntarão a eles.'
+    ]
+  },
+  {
+    name: 'Masmorra Abissal',  elo: 'ELO 600 · Fácil',    icon: '🏰',
+    greetings: [
+      'Bem-vindo ao calabouço eterno. Estas pedras guardam os segredos de jogadores muito melhores que tu.',
+      'Nenhum visitante saiu daqui com a sanidade intacta... e tu não serás diferente, mortal.',
+      'O eco dos teus passos já ressoa como marcha fúnebre nestas câmaras de pedra úmida.'
+    ]
+  },
+  {
+    name: 'Sacerdotisa da Peste', elo: 'ELO 800 · Moderado', icon: '🔮',
+    greetings: [
+      'A praga já corre pelas tuas veias, mortal. Cada movimento que fazes acelera o inevitável fim.',
+      'Vejo nos cristais corrompidos o teu destino... e não é glorioso, garanto-te.',
+      'Seja bem-vindo ao ritual do esquecimento eterno. Tua resistência é... amusante.'
+    ]
+  },
+  {
+    name: 'Cavaleiro do Pesadelo', elo: 'ELO 1000 · Difícil', icon: '🐴',
+    greetings: [
+      'Ouço o fraco batimento do teu coração... Aprecia-o. Será o último que ouvirás.',
+      'Mil cavaleiros antes de ti tentaram derrubar-me. Mil almas adornam agora meu estandarte.',
+      'As trevas aguardavam alguém digno de testemunhar minha glória. Tu não és esse... mas servirás.'
+    ]
+  }
+];
+
+/* Diálogos do inimigo baseados na peça movida pelo jogador */
+const PIECE_LINES = {
+  p: [
+    'Mais uma alma enviada para o abate... Tão patético quanto previsível.',
+    'Peões. Descartáveis como os mortais que os movem sem pensar.',
+    'Avança, insensato. Cada passo te aproxima da tua destruição.',
+    'Que os fracos marchem primeiro para a fogueira da morte.',
+    'Peões... a moeda dos desesperados sem estratégia alguma.'
+  ],
+  n: [
+    'O trotar das sombras não te salvará aqui, mortal.',
+    'Cavalos negros galopam ao meu redor. Os teus são sombras pálidas e fracas.',
+    'Movimentos tortuosos para uma mente tortuosa e sem esperança.',
+    'O caminho oblíquo... táctica de conjuradores e covardes.',
+    'Até os cavalos morrem nas batalhas que já perderam sentido.'
+  ],
+  b: [
+    'A fé não te protegerá neste lugar sagrado das trevas.',
+    'Bispos... servos de um deus que abandonou este tabuleiro há eons.',
+    'As diagonais das trevas convergem inexoravelmente sobre ti.',
+    'Tua religião virou cinzas quando a primeira sombra desceu sobre o mundo.',
+    'As diagonais são caminhos para o abismo. Segue-as até o fim.'
+  ],
+  r: [
+    'Torres caem. Sempre caem. É a inevitabilidade das coisas sólidas.',
+    'Forças lineares num mundo de caos eterno. Tão... limitadas.',
+    'Cada torre é um túmulo que aguarda silenciosamente seu habitante.',
+    'Construindo muros onde não existe salvação possível. Que ironia sombria.',
+    'Imponente... mas até a pedra mais sólida apodrece nas trevas eternas.'
+  ],
+  q: [
+    'Ah, a rainha desperta... Por quanto tempo durará tua arrogância patética?',
+    'Teu poder é uma chama bruxuleante antes da tempestade que vem.',
+    'A mais poderosa das peças... e mesmo assim, mortal como todas as outras.',
+    'Muito confiante para uma que em breve se ajoelhará perante mim.',
+    'Sinto o calor do teu poder... E também o sabor inconfundível da tua derrota iminente.'
+  ],
+  k: [
+    'O rei recua... como todos os covardes recuam no fim das eras.',
+    'A coroa pesa, não é, monarca miserável? Em breve cairá no lodaçal.',
+    'Cada passo do rei é um passo em direção ao túmulo que o clama.',
+    'Fuja, covarde coroado. As trevas possuem paciência infinita.',
+    'Protege teu rei... Não que isso mude o destino gravado em pedra negra.'
+  ]
+};
+
+/* Quando o jogador coloca o inimigo em xeque */
+const ENEMY_CHECK = [
+  'Ousas me colocar em xeque?! Isso apenas desperta minha fúria, idiota.',
+  'Hm... uma brecha nas minhas defesas. Temporária, te asseguro plenamente.',
+  'Xeque?! Impertinente! Aprecia este momento efêmero de triunfo falso.',
+  'Assim que o xeque cessar, tua tortura verdadeira terá início.'
+];
+
+/* Quando o inimigo coloca o jogador em xeque */
+const PLAYER_CHECK = [
+  'XEQUE! Sentes o frio da lâmina roçar teu pescoço, monarca covarde?',
+  'XEQUE! Tua coroa treme... Onde fugirás agora?',
+  'XEQUE! O cerco se fecha. O abismo abre seus braços eternos!',
+  'XEQUE! Cada fuga apenas retarda o fim inevitável. Que saboroso.'
+];
+
+const VICTORY_LINES = [
+  'Impossível... Como uma criatura tão mísera pôde...?',
+  'Não... NÃO! Isso não pode ser o meu fim!',
+  'Tu... tu me derrotaste?! As trevas eternas me consumirão por essa vergonha...',
+  'Maldito mortal! Guarda tua vitória enquanto podes. Haverá um próximo encontro.'
+];
+
+const DEFEAT_LINES = [
+  'XEQUE-MATE. Tua alma pertence às trevas agora... para toda a eternidade.',
+  'XEQUE-MATE! O tabuleiro clama pelo teu último e miserável suspiro.',
+  'XEQUE-MATE... Esperava mais de ti. Que decepção para a própria morte.',
+  'XEQUE-MATE! Que tuas cinzas adornem eternamente este tabuleiro das almas.'
+];
+
+const STALEMATE_LINE =
+  'Um impasse entre forças sombrias... O equilíbrio macabro prevalece. O tabuleiro ri de ambos neste dia.';
+
+/* ═══════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════ */
+let chess      = null;
+let board      = null;
+let opponent   = null;
+let playerTurn = true;
+let gameActive = false;
+let typeTimer  = null;
+
+/* ═══════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════ */
+const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+function typeDialog(text, speed = 28) {
+  clearTimeout(typeTimer);
+  const el = document.getElementById('dialog-text');
+  el.innerHTML = '';
+  let i = 0;
+  const cursor = document.createElement('span');
+  cursor.className = 'cursor-blink';
+
+  (function step() {
+    el.textContent = text.slice(0, i);
+    el.appendChild(cursor);
+    if (i < text.length) {
+      i++;
+      // Slight pause on punctuation for dramatic effect
+      const ch = text[i - 1];
+      const delay = (ch === '.' || ch === '!' || ch === '?') ? speed * 5
+                  : (ch === ',')                              ? speed * 2.5
+                  : speed + (Math.random() * 8 - 4);
+      typeTimer = setTimeout(step, delay);
+    }
+  })();
+}
+
+function setTurnUI(isPlayer) {
+  playerTurn = isPlayer;
+  const led   = document.getElementById('turn-led');
+  const label = document.getElementById('turn-label');
+  if (isPlayer) {
+    led.className     = 'turn-led player';
+    label.textContent = 'Sua vez';
+  } else {
+    led.className     = 'turn-led enemy';
+    label.textContent = opponent.name.split(' ')[0] + ' pondera...';
+  }
+}
+
+function flashPortrait() {
+  const el = document.getElementById('e-portrait');
+  el.classList.remove('flash');
+  void el.offsetWidth; // reflow
+  el.classList.add('flash');
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ═══════════════════════════════════════════════
+   GAME START
+═══════════════════════════════════════════════ */
+function startGame(idx) {
+  opponent = OPPONENTS[idx];
+
+  document.getElementById('e-portrait').textContent = opponent.icon;
+  document.getElementById('e-name').textContent     = opponent.name;
+  document.getElementById('e-elo').textContent      = opponent.elo;
+
+  showScreen('screen-game');
+
+  chess = new Chess();
+
+  if (board) { board.destroy(); board = null; }
+
+  board = Chessboard('chessboard', {
+    position:      'start',
+    draggable:     true,
+    pieceTheme: './sprites/{piece}.png',
+    onDragStart:   onDragStart,
+    onDrop:        onDrop,
+    onSnapEnd:     onSnapEnd,
+    moveSpeed:     150,
+    snapbackSpeed: 260,
+    snapSpeed:     80,
+  });
+
+  // Ensure proper size after screen fade-in
+  setTimeout(() => board && board.resize(), 100);
+  $(window).off('resize.dc').on('resize.dc', () => board && board.resize());
+
+  gameActive = true;
+  setTurnUI(true);
+
+  setTimeout(() => typeDialog(rand(opponent.greetings)), 500);
+}
+
+/* ═══════════════════════════════════════════════
+   CHESSBOARD.JS CALLBACKS
+═══════════════════════════════════════════════ */
+function onDragStart(source, piece) {
+  if (!playerTurn || !gameActive) return false;
+  if (chess.game_over())          return false;
+  if (piece.charAt(0) === 'b')    return false; // only white pieces
+  return true;
+}
+
+function onDrop(source, target) {
+  // Remove old highlight
+  $('[class*="sq-sel"]').removeClass('sq-sel');
+
+  const move = chess.move({ from: source, to: target, promotion: 'q' });
+  if (!move) return 'snapback'; // illegal → snap back
+
+  setTurnUI(false);
+  flashPortrait();
+
+  // Player just moved — check game over first
+  if (chess.in_checkmate()) {
+    typeDialog(rand(VICTORY_LINES));
+    setTimeout(() => endGame('victory'), 2700);
+    return;
+  }
+  if (chess.game_over()) {
+    typeDialog(STALEMATE_LINE);
+    setTimeout(() => endGame('draw'), 2700);
+    return;
+  }
+
+  // React to the move
+  if (chess.in_check()) {
+    // Enemy (black) is in check after player's move
+    typeDialog(rand(ENEMY_CHECK));
+  } else {
+    typeDialog(rand(PIECE_LINES[move.piece] || PIECE_LINES.p));
+  }
+
+  // Trigger AI response
+  setTimeout(aiMove, 1050 + Math.random() * 600);
+}
+
+function onSnapEnd() {
+  board.position(chess.fen());
+}
+
+/* ═══════════════════════════════════════════════
+   AI — random legal move
+═══════════════════════════════════════════════ */
+function aiMove() {
+  if (!gameActive || chess.game_over()) return;
+
+  const moves = chess.moves();
+  if (!moves.length) return;
+
+  chess.move(rand(moves));
+  board.position(chess.fen());
+
+  if (chess.in_checkmate()) {
+    setTimeout(() => {
+      typeDialog(rand(DEFEAT_LINES));
+      setTimeout(() => endGame('defeat'), 2700);
+    }, 350);
+    return;
+  }
+
+  if (chess.game_over()) {
+    setTimeout(() => {
+      typeDialog(STALEMATE_LINE);
+      setTimeout(() => endGame('draw'), 2700);
+    }, 350);
+    return;
+  }
+
+  // If player is now in check, update dialog
+  if (chess.in_check()) {
+    typeDialog(rand(PLAYER_CHECK));
+  }
+
+  setTurnUI(true);
+}
+
+/* ═══════════════════════════════════════════════
+   GAME OVER
+═══════════════════════════════════════════════ */
+function endGame(result) {
+  gameActive = false;
+  const title = document.getElementById('go-title');
+  const msg   = document.getElementById('go-msg');
+
+  if (result === 'victory') {
+    title.textContent = 'VITÓRIA';
+    title.className   = 'go-title victory';
+    msg.textContent   = 'Conseguiste escapar das garras das trevas... por ora. Elas nunca esquecem, e jamais perdoam.';
+  } else if (result === 'defeat') {
+    title.textContent = 'DERROTA';
+    title.className   = 'go-title defeat';
+    msg.textContent   = 'As trevas te reclamaram. Tua alma alimentará os abismos por toda a eternidade.';
+  } else {
+    title.textContent = 'EMPATE';
+    title.className   = 'go-title draw';
+    msg.textContent   = 'Nenhuma das forças prevaleceu. O equilíbrio sombrio persiste além do tempo e da razão.';
+  }
+
+  document.getElementById('overlay-go').classList.add('show');
+}
+
+function fleeGame()    { returnToMenu(); }
+
+function returnToMenu() {
+  document.getElementById('overlay-go').classList.remove('show');
+  gameActive = false;
+  clearTimeout(typeTimer);
+  if (board)  { board.destroy(); board = null; }
+  chess = null;
+  showScreen('screen-menu');
+}
+</script>
+</body>
+</html>
